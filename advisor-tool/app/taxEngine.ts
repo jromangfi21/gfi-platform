@@ -162,6 +162,11 @@ function calculateFederalTax(taxableIncome: number, filingStatus: FilingStatus):
 
 export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulationOutput {
   const {
+    conversionStartAge,
+    conversionMode = 'bracket',
+    fixedAnnualConversion = 50000,
+  } = params;
+  const {
     currentAge,
     retirementAge,
     endAge = 95,
