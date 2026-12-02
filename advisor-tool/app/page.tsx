@@ -353,7 +353,7 @@ export default function AdvisorTool() {
             </div>
             <div className="text-right text-[11px] text-slate-700 space-y-0.5">
               <div><b className="text-slate-900">{t.prepFor}</b> {clientName}</div>
-              <div><b className="text-slate-900">{lang === 'es' ? 'Jurisdicción:' : 'Jurisdiction:'}</b> {STATE_TAX_RATES[selectedState]?.name} ({(stateTaxRate * 100).toFixed(1)}% {t.tax})</div>
+              <div><b className="text-slate-900">{lang === 'es' ? 'Jurisdicción:' : 'Jurisdiction:'}</b> {STATE_TAX_RATES[selectedState]?.name} ({(stateTaxRate * 100).toFixed(2)}% {t.tax})</div>
               <div><b className="text-slate-900">{t.targetRet}</b> {retirementAge} ({t.projTo95})</div>
             </div>
           </div>
@@ -704,7 +704,7 @@ export default function AdvisorTool() {
               </div>
               <div className="text-sm text-slate-300 mt-1.5 space-y-0.5">
                 <div>
-                  {t.prepFor} <b className="text-white text-base">{clientName || (lang === 'es' ? 'Cliente Sin Nombre' : 'Unnamed Client')}</b> ({STATE_TAX_RATES[selectedState]?.name} • {(stateTaxRate * 100).toFixed(1)}% {t.tax})
+                  {t.prepFor} <b className="text-white text-base">{clientName || (lang === 'es' ? 'Cliente Sin Nombre' : 'Unnamed Client')}</b> ({STATE_TAX_RATES[selectedState]?.name} • {(stateTaxRate * 100).toFixed(2)}% {t.tax})
                 </div>
                 <div>
                   {t.targetRet} <b className="text-sky-300">{retirementAge}</b> • <span className="text-emerald-400 font-semibold">{t.projTo95}</span>
@@ -1039,7 +1039,7 @@ export default function AdvisorTool() {
                         <span className="flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-cyan-400" /> {t.stateResLabel} <span className="text-rose-400 font-bold">*</span>
                         </span>
-                        <span className="text-cyan-400 font-bold text-sm">{(stateTaxRate * 100).toFixed(1)}% {t.tax}</span>
+                        <span className="text-cyan-400 font-bold text-sm">{(stateTaxRate * 100).toFixed(2)}% {t.tax}</span>
                       </label>
                       <select
                         value={selectedState}
@@ -2445,7 +2445,7 @@ export default function AdvisorTool() {
                           {lang === 'es' ? 'Plan Maestro Roth con Pista de Conversión Completa' : 'Roth Blueprint with Full Conversion Runway'}
                         </h3>
                         <p className="text-sm text-slate-300 mt-0.5">
-                          State: <b className="text-cyan-300 font-bold">{STATE_TAX_RATES[selectedState]?.name} ({(stateTaxRate * 100).toFixed(1)}%)</b> • Schedule: <b className="text-emerald-300 font-bold">{freeWithdrawalSchedule === 'tiered_2_12' ? '2% Yr 1 → 12% Yrs 2–10 → 100% Yr 11+' : freeWithdrawalSchedule === 'standard_10' ? '0% Yr 1 → 10% Yrs 2–10 → 100% Yr 11+' : '10% Flat Annual'}</b>
+                          State: <b className="text-cyan-300 font-bold">{STATE_TAX_RATES[selectedState]?.name} ({(stateTaxRate * 100).toFixed(2)}%)</b> • Schedule: <b className="text-emerald-300 font-bold">{freeWithdrawalSchedule === 'tiered_2_12' ? '2% Yr 1 → 12% Yrs 2–10 → 100% Yr 11+' : freeWithdrawalSchedule === 'standard_10' ? '0% Yr 1 → 10% Yrs 2–10 → 100% Yr 11+' : '10% Flat Annual'}</b>
                         </p>
                       </div>
                       <span className="text-sm font-black text-emerald-300 bg-emerald-950/70 border border-emerald-700/60 px-4 py-1.5 rounded-full shadow-sm">
@@ -2558,7 +2558,7 @@ export default function AdvisorTool() {
                         </span>
                         <div className="text-2xl font-black text-slate-200">{taxAnalysis.grossStatutoryRatePct}%</div>
                         <p className="text-xs text-slate-300">
-                          Progressive Fed + {selectedState} ({(stateTaxRate * 100).toFixed(1)}%) rate.
+                          Progressive Fed + {selectedState} ({(stateTaxRate * 100).toFixed(2)}%) rate.
                         </p>
                       </div>
 
@@ -2646,7 +2646,7 @@ export default function AdvisorTool() {
                       <div className="text-xs font-bold text-slate-300 uppercase tracking-wide flex justify-between items-center mb-1">
                         <span className="text-sm font-bold text-white">{lang === 'es' ? 'Pista de Conversión Táctica Completa a $0 en IRA' : 'Full Tactical Conversion Runway to $0 IRA Balance'}</span>
                         <span className="text-xs text-cyan-300 font-semibold">
-                          {(carrierBonusPct * 100).toFixed(0)}% Bonus Offset | {selectedState} ({(stateTaxRate * 100).toFixed(1)}%)
+                          {(carrierBonusPct * 100).toFixed(0)}% Bonus Offset | {selectedState} ({(stateTaxRate * 100).toFixed(2)}%)
                         </span>
                       </div>
                       <div className="overflow-x-auto max-h-96">
@@ -2784,7 +2784,7 @@ export default function AdvisorTool() {
                           <tr>
                             <td className="py-3.5 px-3 font-semibold text-white">{lang === 'es' ? 'Impacto Tributario Estado de Residencia' : 'State of Residence Tax Impact'}</td>
                             <td className="py-3.5 px-3">{STATE_TAX_RATES[selectedState]?.name}</td>
-                            <td className="py-3.5 px-3 text-cyan-400 font-bold">{(stateTaxRate * 100).toFixed(1)}% Tax</td>
+                            <td className="py-3.5 px-3 text-cyan-400 font-bold">{(stateTaxRate * 100).toFixed(2)}% Tax</td>
                             <td className="py-3.5 px-3 text-right text-cyan-400 font-bold">{lang === 'es' ? 'Calibrado' : 'Calibrated'}</td>
                           </tr>
                           <tr>
