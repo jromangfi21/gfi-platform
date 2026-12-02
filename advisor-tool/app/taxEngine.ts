@@ -214,8 +214,23 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
     let baselineLivingDraw = 0;
     let baselineRmd = 0;
 
+    const effectiveSsStartAge = socialSecurityStartAge ?? retirementAge;
+      const ssClaimFactor = (() => {
+        // SSA FRA 67 adjustment factors: -5/9% first 36 mos, -5/12% beyond 36 mos; +8%/yr delayed credits up to 70
+        const diffMonths = Math.max(-60, Math.min(36, (effectiveSsStartAge - 67) * 12));
+        if (diffMonths === 0) return 1.0;
+        if (diffMonths > 0) return 1 + (diffMonths / 12) * 0.08;
+        const earlyWithin36 = Math.min(36, Math.abs(diffMonths));
+        const earlyBeyond36 = Math.max(0, Math.abs(diffMonths) - 36);
+        return 1 - earlyWithin36 * (5 / 900) - earlyBeyond36 * (5 / 1200);
+      })();
+
+      const activeSocialSecurity = age >= effectiveSsStartAge ? Math.round(annualSocialSecurity * ssClaimFactor) : 0;
+
+      // Living distributions needed once retired (increases when SS is deferred so full living need is met)
+      const targetRetirementSpend = annualLivingWithdrawal ?? Math.max(0, currentEarnedIncome * 0.75);
     if (!isWorking) {
-      baselineLivingDraw = annualWithdrawalNeed;
+      baselineLivingDraw = Math.max(0, targetRetirementSpend - activeSocialSecurity - annualFixedIncome);
       if (age >= (2026 - currentAge >= 1960 ? 75 : 73)) {
         const factor = UNIFORM_LIFETIME_TABLE[age] || 8.0;
         baselineRmd = Math.round(baseIra / factor);
@@ -255,21 +270,7 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
 
     const maxFreeWithdrawal = isSurrenderExpired ? planIra : Math.round(planIra * allowedFreePct);
 
-    const effectiveSsStartAge = socialSecurityStartAge ?? retirementAge;
-      const ssClaimFactor = (() => {
-        // SSA FRA 67 adjustment factors: -5/9% first 36 mos, -5/12% beyond 36 mos; +8%/yr delayed credits up to 70
-        const diffMonths = Math.max(-60, Math.min(36, (effectiveSsStartAge - 67) * 12));
-        if (diffMonths === 0) return 1.0;
-        if (diffMonths > 0) return 1 + (diffMonths / 12) * 0.08;
-        const earlyWithin36 = Math.min(36, Math.abs(diffMonths));
-        const earlyBeyond36 = Math.max(0, Math.abs(diffMonths) - 36);
-        return 1 - earlyWithin36 * (5 / 900) - earlyBeyond36 * (5 / 1200);
-      })();
-
-      const activeSocialSecurity = age >= effectiveSsStartAge ? Math.round(annualSocialSecurity * ssClaimFactor) : 0;
-
-      // Living distributions needed once retired (increases when SS is deferred so full living need is met)
-      const targetRetirementSpend = annualLivingWithdrawal ?? Math.max(0, currentEarnedIncome * 0.75);
+    
       const rawLivingGap = !isWorking
         ? Math.max(0, targetRetirementSpend - activeSocialSecurity - annualFixedIncome)
         : 0;
