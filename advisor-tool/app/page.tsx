@@ -27,7 +27,10 @@ export default function AdvisorTool() {
   const [partialSliceAmount, setPartialSliceAmount] = useState<number>(250000);
   const [conversionStartAge, setConversionStartAge] = useState<number>(52);
   const [conversionMode, setConversionMode] = useState<'bracket' | 'fixed'>('bracket');
-  const [fixedAnnualConversion, setFixedAnnualConversion] = useState<number>(60000);
+  const [fixedAnnualConversion,
+    socialSecurityStartAge,
+    annualLivingWithdrawal: withdrawalNeed, setFixedAnnualConversion] = useState<number>(60000);
+  const [socialSecurityStartAge, setSocialSecurityStartAge] = useState<number>(67);
 
   // Toggle Advisor Notes / Food for Thought Visibility
   const [showAdvisorNotes, setShowAdvisorNotes] = useState(true);
@@ -207,6 +210,53 @@ export default function AdvisorTool() {
   });
 
   const effectiveGuaranteedFloorPct = ((1 - fiaIndexedAllocationPct) * fiaFixedYieldRate * 100);
+
+  // Side-by-side Social Security 65 vs. 70 Roth Conversion Window Comparison
+  const simSs65 = runRobustTaxSimulation({
+    currentAge,
+    retirementAge,
+    filingStatus,
+    currentEarnedIncome,
+    traditionalIra: usePartialSlice ? Math.min(iraBalance, Math.max(0, partialSliceAmount)) : iraBalance,
+    rothIra: rothBalance,
+    annualSocialSecurity: socialSecurity,
+    annualFixedIncome: fixedIncome,
+    targetBracketCeiling,
+    stateTaxRate,
+    taxHikeActive,
+    heirsTaxRate: heirsTaxRate + (taxHikeActive ? 0.05 : 0),
+    carrierBonusPct,
+    freeWithdrawalSchedule,
+    freeWithdrawalPct: customFreeWithdrawalPct,
+    conversionStartAge: Math.max(currentAge, conversionStartAge),
+    conversionMode,
+    fixedAnnualConversion,
+    socialSecurityStartAge: 65,
+    annualLivingWithdrawal: withdrawalNeed,
+  });
+
+  const simSs70 = runRobustTaxSimulation({
+    currentAge,
+    retirementAge,
+    filingStatus,
+    currentEarnedIncome,
+    traditionalIra: usePartialSlice ? Math.min(iraBalance, Math.max(0, partialSliceAmount)) : iraBalance,
+    rothIra: rothBalance,
+    annualSocialSecurity: socialSecurity,
+    annualFixedIncome: fixedIncome,
+    targetBracketCeiling,
+    stateTaxRate,
+    taxHikeActive,
+    heirsTaxRate: heirsTaxRate + (taxHikeActive ? 0.05 : 0),
+    carrierBonusPct,
+    freeWithdrawalSchedule,
+    freeWithdrawalPct: customFreeWithdrawalPct,
+    conversionStartAge: Math.max(currentAge, conversionStartAge),
+    conversionMode,
+    fixedAnnualConversion,
+    socialSecurityStartAge: 70,
+    annualLivingWithdrawal: withdrawalNeed,
+  });
 
   const formatCurrencyAxis = (v: number) => {
     if (v >= 1000000) return `$${(v / 1000000).toFixed(1)}M`;
@@ -1328,6 +1378,55 @@ export default function AdvisorTool() {
                       />
                     </div>
 
+                    {/* Social Security Claiming Age (62 - 70) & Bracket Headroom Impact */}
+                    <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                      <div className="flex justify-between items-center text-xs text-slate-200">
+                        <span className="font-semibold">Social Security Start Age:</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSocialSecurityStartAge(65)}
+                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                              socialSecurityStartAge === 65 ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                            }`}
+                          >
+                            65 (86.7%)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSocialSecurityStartAge(70)}
+                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                              socialSecurityStartAge === 70 ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                            }`}
+                          >
+                            70 (124%)
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min={62}
+                        max={70}
+                        step={1}
+                        value={socialSecurityStartAge}
+                        onChange={(e) => setSocialSecurityStartAge(Number(e.target.value))}
+                        className="w-full accent-sky-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                      />
+                      <div className="flex justify-between text-[11px] text-slate-400">
+                        <span>Claiming at Age {socialSecurityStartAge}</span>
+                        <span>
+                          Est. Benefit: ${Math.round(
+                            (socialSecurity / 12) *
+                              (socialSecurityStartAge === 67
+                                ? 1
+                                : socialSecurityStartAge > 67
+                                ? 1 + (socialSecurityStartAge - 67) * 0.08
+                                : 1 - Math.min(36, (67 - socialSecurityStartAge) * 12) * (5 / 900) - Math.max(0, (67 - socialSecurityStartAge) * 12 - 36) * (5 / 1200))
+                          ).toLocaleString()}/mo
+                        </span>
+                      </div>
+                    </div>
+
                     {/* Conversion Pace: Fill Bracket vs Fixed Annual Dollar Amount */}
                     <div className="pt-2 border-t border-slate-800/80 space-y-2">
                       <div className="flex items-center justify-between text-xs">
@@ -1780,7 +1879,111 @@ export default function AdvisorTool() {
                         </div>
 
                         <div>
-                          <div className="mb-6 p-5 rounded-xl bg-slate-900/90 border border-slate-800 shadow-lg">
+                          <div className="mb-6 p-5 rounded-xl bg-slate-900/90 border border-indigo-500/30 shadow-lg">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 className="text-sm font-black uppercase tracking-wider text-indigo-300">
+                      Social Security Claiming Strategy: Age 65 vs. Defer to Age 70 (Bridge & Roth Window)
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Accounts for living distributions taken from retirement accounts first, calculating exact remaining tax-bracket space for Roth conversions.
+                    </p>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSocialSecurityStartAge(65)}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                        socialSecurityStartAge === 65
+                          ? 'bg-amber-500 text-slate-950 border-amber-400'
+                          : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
+                      }`}
+                    >
+                      Model Age 65
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSocialSecurityStartAge(70)}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                        socialSecurityStartAge === 70
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                          : 'bg-slate-950 text-slate-300 border-slate-700 hover:border-slate-500'
+                      }`}
+                    >
+                      Model Age 70
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                  {/* OPTION A: CLAIM AT 65 */}
+                  <div
+                    onClick={() => setSocialSecurityStartAge(65)}
+                    className={`p-4 rounded-lg border cursor-pointer transition ${
+                      socialSecurityStartAge === 65
+                        ? 'bg-amber-950/25 border-amber-500/60'
+                        : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="font-bold uppercase tracking-wider text-amber-400">Option A: Start SS at Age 65</span>
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-slate-900 text-slate-300">86.7% of FRA Benefit</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-slate-300">
+                        <span>Monthly Guaranteed SS Check:</span>
+                        <span className="font-bold text-white">${Math.round((socialSecurity * 0.8667) / 12).toLocaleString()}/mo</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300">
+                        <span>Total Roth Converted (Bracket-Adjusted):</span>
+                        <span className="font-bold text-amber-300">${(simSs65.totalConversionsExecuted || 0).toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300">
+                        <span>Projected Ending Tax-Free Roth:</span>
+                        <span className="font-bold text-emerald-300">${(simSs65.finalPlanRoth || 0).toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800">
+                        <span>Cumulative Lifetime Taxes:</span>
+                        <span className="font-semibold text-rose-300">${(simSs65.totalPlanTax || 0).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* OPTION B: DEFER TO 70 */}
+                  <div
+                    onClick={() => setSocialSecurityStartAge(70)}
+                    className={`p-4 rounded-lg border cursor-pointer transition ${
+                      socialSecurityStartAge === 70
+                        ? 'bg-emerald-950/25 border-emerald-500/60'
+                        : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center mb-2">
+                      <span className="font-bold uppercase tracking-wider text-emerald-400">Option B: Defer SS to Age 70</span>
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300">124% Max Check (+43% vs 65)</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-slate-300">
+                        <span>Monthly Guaranteed SS Check (Age 70+):</span>
+                        <span className="font-bold text-emerald-300">${Math.round((socialSecurity * 1.24) / 12).toLocaleString()}/mo</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300">
+                        <span>Total Roth Converted (Bracket-Adjusted):</span>
+                        <span className="font-bold text-sky-300">${(simSs70.totalConversionsExecuted || 0).toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300">
+                        <span>Projected Ending Tax-Free Roth:</span>
+                        <span className="font-bold text-emerald-300">${(simSs70.finalPlanRoth || 0).toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800">
+                        <span>Cumulative Lifetime Taxes:</span>
+                        <span className="font-semibold text-rose-300">${(simSs70.totalPlanTax || 0).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="mb-6 p-5 rounded-xl bg-slate-900/90 border border-slate-800 shadow-lg">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
                     <h3 className="text-sm font-black uppercase tracking-wider text-emerald-400">

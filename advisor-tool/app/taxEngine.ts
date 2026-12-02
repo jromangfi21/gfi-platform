@@ -68,6 +68,8 @@ const UNIFORM_LIFETIME_TABLE: Record<number, number> = {
 };
 
 export interface TaxSimulationParams {
+  socialSecurityStartAge?: number;
+  annualLivingWithdrawal?: number;
   conversionStartAge?: number;
   conversionMode?: 'bracket' | 'fixed';
   fixedAnnualConversion?: number;
@@ -165,6 +167,8 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
     conversionStartAge,
     conversionMode = 'bracket',
     fixedAnnualConversion = 50000,
+    socialSecurityStartAge,
+    annualLivingWithdrawal,
   } = params;
   const {
     currentAge,
@@ -250,34 +254,71 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
 
     const maxFreeWithdrawal = isSurrenderExpired ? planIra : Math.round(planIra * allowedFreePct);
 
-    const effectiveConvStartAge = conversionStartAge ?? currentAge;
-      if (planIra > 0 && age >= effectiveConvStartAge) {
-      const baseOrdinaryBeforeConversion = (isWorking ? currentEarnedIncome : 0) +
+    const effectiveSsStartAge = socialSecurityStartAge ?? retirementAge;
+      const ssClaimFactor = (() => {
+        // SSA FRA 67 adjustment factors: -5/9% first 36 mos, -5/12% beyond 36 mos; +8%/yr delayed credits up to 70
+        const diffMonths = Math.max(-60, Math.min(36, (effectiveSsStartAge - 67) * 12));
+        if (diffMonths === 0) return 1.0;
+        if (diffMonths > 0) return 1 + (diffMonths / 12) * 0.08;
+        const earlyWithin36 = Math.min(36, Math.abs(diffMonths));
+        const earlyBeyond36 = Math.max(0, Math.abs(diffMonths) - 36);
+        return 1 - earlyWithin36 * (5 / 900) - earlyBeyond36 * (5 / 1200);
+      })();
+
+      const activeSocialSecurity = age >= effectiveSsStartAge ? Math.round(annualSocialSecurity * ssClaimFactor) : 0;
+
+      // Living distributions needed once retired (increases when SS is deferred so full living need is met)
+      const targetRetirementSpend = annualLivingWithdrawal ?? Math.max(0, currentEarnedIncome * 0.75);
+      const rawLivingGap = !isWorking
+        ? Math.max(0, targetRetirementSpend - activeSocialSecurity - annualFixedIncome)
+        : 0;
+      const taxableLivingDistribution = Math.min(planIra, rawLivingGap);
+
+      // IRS provisional income check (up to 85% of SS taxable when combined income > $32k MFJ / $25k Single)
+      const provisionalBase =
+        (isWorking ? currentEarnedIncome : 0) +
         annualFixedIncome +
-        (annualSocialSecurity * (isWorking ? 0.85 : 0.50));
-      const taxableBeforeConversion = Math.max(0, baseOrdinaryBeforeConversion - standardDeduction);
-      // Adjust MFJ bracket ceiling to exact Single-filer ceiling when filingStatus is 'single'
-      const effectiveBracketCeiling =
-        filingStatus === 'single'
-          ? Math.round(targetBracketCeiling / 2)
-          : targetBracketCeiling;
-      const roomInBracket = Math.max(0, effectiveBracketCeiling - taxableBeforeConversion);
+        taxableLivingDistribution +
+        activeSocialSecurity * 0.5;
+      const ssThreshold = filingStatus === 'single' ? 25000 : 32000;
+      const taxableSsRatio = activeSocialSecurity > 0 ? (provisionalBase > ssThreshold ? 0.85 : 0.50) : 0;
+      const taxableSocialSecurity = Math.round(activeSocialSecurity * taxableSsRatio);
 
-      // Convert up to the ceiling or the remaining IRA
-      const targetAnnualConv = conversionMode === 'fixed' ? Math.max(0, fixedAnnualConversion) : roomInBracket;
-        conversionAmount = Math.min(planIra, targetAnnualConv);
-      totalConversionsExecuted += conversionAmount;
-    }
+      // Remaining IRA available to convert AFTER funding this year's living distribution
+      const remainingIraAfterLiving = Math.max(0, planIra - taxableLivingDistribution);
 
-    const planOrdinaryIncome = (isWorking ? currentEarnedIncome : 0) +
-      annualFixedIncome +
-      conversionAmount +
-      (annualSocialSecurity * (isWorking ? 0.85 : 0.50));
+      const effectiveConvStartAge = conversionStartAge ?? currentAge;
+      if (remainingIraAfterLiving > 0 && age >= effectiveConvStartAge) {
+        const baseOrdinaryBeforeConversion =
+          (isWorking ? currentEarnedIncome : 0) +
+          annualFixedIncome +
+          taxableLivingDistribution +
+          taxableSocialSecurity;
+        const taxableBeforeConversion = Math.max(0, baseOrdinaryBeforeConversion - standardDeduction);
+        const effectiveBracketCeiling =
+          filingStatus === 'single'
+            ? Math.round(targetBracketCeiling / 2)
+            : targetBracketCeiling;
+        const roomInBracket = Math.max(0, effectiveBracketCeiling - taxableBeforeConversion);
 
-    const planTaxable = Math.max(0, planOrdinaryIncome - standardDeduction);
-    const planFedTax = calculateFederalTax(planTaxable, filingStatus);
-    const planStateTax = Math.round(planTaxable * stateTaxRate);
-    const planAnnualTax = planFedTax + planStateTax;
+        // Convert only up to remaining bracket space after living distributions & SS
+        const targetAnnualConv =
+          conversionMode === 'fixed' ? Math.max(0, fixedAnnualConversion) : roomInBracket;
+        conversionAmount = Math.min(remainingIraAfterLiving, targetAnnualConv);
+        totalConversionsExecuted += conversionAmount;
+      }
+
+      const planOrdinaryIncome =
+        (isWorking ? currentEarnedIncome : 0) +
+        annualFixedIncome +
+        taxableLivingDistribution +
+        conversionAmount +
+        taxableSocialSecurity;
+
+      const planTaxable = Math.max(0, planOrdinaryIncome - standardDeduction);
+      const planFedTax = calculateFederalTax(planTaxable, filingStatus);
+      const planStateTax = Math.round(planTaxable * stateTaxRate);
+      const planAnnualTax = planFedTax + planStateTax;
     totalPlanTax += planAnnualTax;
 
     const statutoryRatePct = planTaxable > 0 ? Number(((planAnnualTax / planTaxable) * 100).toFixed(1)) : 22.0;
