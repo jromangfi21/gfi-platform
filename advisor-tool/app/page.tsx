@@ -216,7 +216,6 @@ export default function AdvisorTool() {
     filingStatus,
     currentEarnedIncome,
     traditionalIra: usePartialSlice ? Math.min(iraBalance, Math.max(0, partialSliceAmount)) : iraBalance,
-    rothIra: rothBalance,
     annualSocialSecurity: socialSecurity,
     annualFixedIncome: fixedIncome,
     targetBracketCeiling,
@@ -239,7 +238,6 @@ export default function AdvisorTool() {
     filingStatus,
     currentEarnedIncome,
     traditionalIra: usePartialSlice ? Math.min(iraBalance, Math.max(0, partialSliceAmount)) : iraBalance,
-    rothIra: rothBalance,
     annualSocialSecurity: socialSecurity,
     annualFixedIncome: fixedIncome,
     targetBracketCeiling,
@@ -1938,7 +1936,7 @@ export default function AdvisorTool() {
                       </div>
                       <div className="flex justify-between text-slate-300">
                         <span>Projected Ending Tax-Free Roth:</span>
-                        <span className="font-bold text-emerald-300">${(simSs65.finalPlanRoth || 0).toLocaleString()}</span>
+                        <span className="font-bold text-emerald-300">${(simSs65.yearlyData[simSs65.yearlyData.length - 1]?.planRoth || 0).toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800">
                         <span>Cumulative Lifetime Taxes:</span>
@@ -1971,7 +1969,7 @@ export default function AdvisorTool() {
                       </div>
                       <div className="flex justify-between text-slate-300">
                         <span>Projected Ending Tax-Free Roth:</span>
-                        <span className="font-bold text-emerald-300">${(simSs70.finalPlanRoth || 0).toLocaleString()}</span>
+                        <span className="font-bold text-emerald-300">${(simSs70.yearlyData[simSs70.yearlyData.length - 1]?.planRoth || 0).toLocaleString()}</span>
                       </div>
                       <div className="flex justify-between text-slate-400 pt-1 border-t border-slate-800">
                         <span>Cumulative Lifetime Taxes:</span>
