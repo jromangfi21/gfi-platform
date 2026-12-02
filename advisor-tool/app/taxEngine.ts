@@ -211,7 +211,7 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
 
     if (!isWorking) {
       baselineLivingDraw = annualWithdrawalNeed;
-      if (age >= (new Date().getFullYear() - currentAge >= 1960 ? 75 : 73)) {
+      if (age >= (2026 - currentAge >= 1960 ? 75 : 73)) {
         const factor = UNIFORM_LIFETIME_TABLE[age] || 8.0;
         baselineRmd = Math.round(baseIra / factor);
         totalRmdAvoided += baselineRmd;
