@@ -68,6 +68,9 @@ const UNIFORM_LIFETIME_TABLE: Record<number, number> = {
 };
 
 export interface TaxSimulationParams {
+  conversionStartAge?: number;
+  conversionMode?: 'bracket' | 'fixed';
+  fixedAnnualConversion?: number;
   currentAge: number;
   retirementAge: number;
   endAge?: number;
@@ -203,7 +206,7 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
 
     if (!isWorking) {
       baselineLivingDraw = annualWithdrawalNeed;
-      if (age >= 73) {
+      if (age >= (new Date().getFullYear() - currentAge >= 1960 ? 75 : 73)) {
         const factor = UNIFORM_LIFETIME_TABLE[age] || 8.0;
         baselineRmd = Math.round(baseIra / factor);
         totalRmdAvoided += baselineRmd;
@@ -242,7 +245,8 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
 
     const maxFreeWithdrawal = isSurrenderExpired ? planIra : Math.round(planIra * allowedFreePct);
 
-    if (planIra > 0) {
+    const effectiveConvStartAge = conversionStartAge ?? currentAge;
+      if (planIra > 0 && age >= effectiveConvStartAge) {
       const baseOrdinaryBeforeConversion = (isWorking ? currentEarnedIncome : 0) +
         annualFixedIncome +
         (annualSocialSecurity * (isWorking ? 0.85 : 0.50));
@@ -255,7 +259,8 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
       const roomInBracket = Math.max(0, effectiveBracketCeiling - taxableBeforeConversion);
 
       // Convert up to the ceiling or the remaining IRA
-      conversionAmount = Math.min(planIra, roomInBracket);
+      const targetAnnualConv = conversionMode === 'fixed' ? Math.max(0, fixedAnnualConversion) : roomInBracket;
+        conversionAmount = Math.min(planIra, targetAnnualConv);
       totalConversionsExecuted += conversionAmount;
     }
 

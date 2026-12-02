@@ -23,6 +23,11 @@ export default function AdvisorTool() {
   const [backtestMode, setBacktestMode] = useState<'income_fia_vs_portfolio' | 'stocks_fia_vs_6040' | 'equity_vs_fia' | 'fixed_vs_fia'>('stocks_fia_vs_6040');
   const [storyStep, setStoryStep] = useState<1 | 2 | 3>(1);
   const [rothChartMode, setRothChartMode] = useState<'wealth' | 'tax'>('wealth');
+  const [usePartialSlice, setUsePartialSlice] = useState<boolean>(false);
+  const [partialSliceAmount, setPartialSliceAmount] = useState<number>(250000);
+  const [conversionStartAge, setConversionStartAge] = useState<number>(52);
+  const [conversionMode, setConversionMode] = useState<'bracket' | 'fixed'>('bracket');
+  const [fixedAnnualConversion, setFixedAnnualConversion] = useState<number>(60000);
 
   // Toggle Advisor Notes / Food for Thought Visibility
   const [showAdvisorNotes, setShowAdvisorNotes] = useState(true);
@@ -167,7 +172,10 @@ export default function AdvisorTool() {
     endAge: 95,
     filingStatus,
     currentEarnedIncome,
-    traditionalIra: iraBalance,
+    traditionalIra: usePartialSlice ? Math.min(iraBalance, Math.max(0, partialSliceAmount)) : iraBalance,
+    conversionStartAge: Math.max(currentAge, conversionStartAge),
+    conversionMode,
+    fixedAnnualConversion,
     rothBalance,
     taxableBrokerage: 0,
     annualFixedIncome: fixedIncome,
@@ -1242,7 +1250,130 @@ export default function AdvisorTool() {
                 {openSection === 'tax' && (
                   <div className="space-y-4 pt-1">
                     <div>
-                      <label className="text-slate-200 block mb-1 font-semibold text-xs">{t.targetBracket}</label>
+                      {/* MODULAR ROTH SLICE & FAFSA DELAY CONTROLS */}
+                  <div className="p-3 rounded-lg bg-slate-950/80 border border-slate-800 space-y-3 mb-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">
+                        {lang === 'es' ? 'Porción a Convertir (Parcial vs Total)' : 'Conversion Slice (Partial vs Full)'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !usePartialSlice;
+                          setUsePartialSlice(next);
+                          if (next && partialSliceAmount > iraBalance) {
+                            setPartialSliceAmount(Math.round(iraBalance * 0.25));
+                          }
+                        }}
+                        className={`px-2.5 py-0.5 rounded text-[11px] font-bold transition ${
+                          usePartialSlice
+                            ? 'bg-emerald-500 text-slate-950'
+                            : 'bg-slate-800 text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {usePartialSlice ? 'Partial Slice Active' : 'Full IRA Balance'}
+                      </button>
+                    </div>
+
+                    {usePartialSlice && (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex justify-between items-center text-xs text-slate-300">
+                          <span>Slice Earmarked ({iraBalance > 0 ? Math.round((Math.min(iraBalance, partialSliceAmount) / iraBalance) * 100) : 0}% of Portfolio):</span>
+                          <div className="flex items-center gap-1">
+                            <span className="text-slate-400">$</span>
+                            <input
+                              type="number"
+                              step={10000}
+                              min={0}
+                              max={iraBalance}
+                              value={partialSliceAmount}
+                              onChange={(e) => setPartialSliceAmount(Math.max(0, Number(e.target.value) || 0))}
+                              className="w-28 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-right font-bold text-emerald-300"
+                            />
+                          </div>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={Math.max(50000, iraBalance)}
+                          step={10000}
+                          value={Math.min(iraBalance, partialSliceAmount)}
+                          onChange={(e) => setPartialSliceAmount(Number(e.target.value))}
+                          className="w-full accent-emerald-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                        />
+                        <div className="text-[11px] text-slate-400">
+                          Remaining ${Math.max(0, iraBalance - Math.min(iraBalance, partialSliceAmount)).toLocaleString()} stays in Growth 401(k) / IRA.
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Conversion Start Age / FAFSA Delay */}
+                    <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                      <div className="flex justify-between items-center text-xs text-slate-200">
+                        <span className="font-semibold">
+                          {lang === 'es' ? 'Edad Inicio Conversión (Espera FAFSA):' : 'Start Converting at Age (Delay Window):'}
+                        </span>
+                        <span className="font-bold text-amber-300">
+                          Age {Math.max(currentAge, conversionStartAge)} ({Math.max(0, conversionStartAge - currentAge)} yr delay)
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={currentAge}
+                        max={Math.max(currentAge + 10, 72)}
+                        step={1}
+                        value={Math.max(currentAge, conversionStartAge)}
+                        onChange={(e) => setConversionStartAge(Number(e.target.value))}
+                        className="w-full accent-amber-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+                      />
+                    </div>
+
+                    {/* Conversion Pace: Fill Bracket vs Fixed Annual Dollar Amount */}
+                    <div className="pt-2 border-t border-slate-800/80 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-300 font-semibold">Annual Pace:</span>
+                        <div className="inline-flex rounded-md bg-slate-900 p-0.5 border border-slate-700">
+                          <button
+                            type="button"
+                            onClick={() => setConversionMode('bracket')}
+                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                              conversionMode === 'bracket' ? 'bg-indigo-500 text-white' : 'text-slate-400'
+                            }`}
+                          >
+                            Fill Tax Bracket
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConversionMode('fixed')}
+                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                              conversionMode === 'fixed' ? 'bg-indigo-500 text-white' : 'text-slate-400'
+                            }`}
+                          >
+                            Fixed $/yr
+                          </button>
+                        </div>
+                      </div>
+
+                      {conversionMode === 'fixed' && (
+                        <div className="flex justify-between items-center text-xs text-slate-200">
+                          <span>Fixed Annual Conversion:</span>
+                          <div className="flex items-center gap-1">
+                            <span className="text-slate-400">$</span>
+                            <input
+                              type="number"
+                              step={5000}
+                              min={0}
+                              value={fixedAnnualConversion}
+                              onChange={(e) => setFixedAnnualConversion(Math.max(0, Number(e.target.value) || 0))}
+                              className="w-28 bg-slate-900 border border-slate-700 rounded px-2 py-0.5 text-right font-bold text-indigo-300"
+                            />
+                            <span className="text-slate-400">/yr</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <label className="text-slate-200 block mb-1 font-semibold text-xs">{t.targetBracket}</label>
                       <select
                         value={targetBracketCeiling}
                         onChange={(e) => setTargetBracketCeiling(Number(e.target.value))}
@@ -1649,7 +1780,64 @@ export default function AdvisorTool() {
                         </div>
 
                         <div>
-                          <div className="text-sm font-bold text-slate-200 mb-2.5">
+                          <div className="mb-6 p-5 rounded-xl bg-slate-900/90 border border-slate-800 shadow-lg">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <h3 className="text-sm font-black uppercase tracking-wider text-emerald-400">
+                      {lang === 'es' ? 'Estrategia de Reemplazo de Bonos (Ofensiva vs. Defensiva)' : 'Split-Bucket Bond Replacement Strategy (Offense vs. Defense)'}
+                    </h3>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Replace low-yield, rate-sensitive bonds with a 0%-floor Protected Bucket so your remaining 401(k)/IRA can run as a pure growth engine.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-700/50">
+                    Protected Slice: ${(usePartialSlice ? Math.min(iraBalance, partialSliceAmount) : customFiaDeposit).toLocaleString()} ({iraBalance > 0 ? Math.round(((usePartialSlice ? Math.min(iraBalance, partialSliceAmount) : customFiaDeposit) / iraBalance) * 100) : 0}%)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* BEFORE */}
+                  <div className="p-4 rounded-lg bg-slate-950/80 border border-slate-800">
+                    <div className="text-xs font-bold uppercase tracking-wider text-rose-400 mb-2">
+                      Before: Traditional Target-Date / Bond Drag
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between text-slate-300">
+                        <span>Growth Equities (~75%):</span>
+                        <span className="font-bold text-white">${Math.round(iraBalance * 0.75).toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300">
+                        <span>Bond Allocation (~25% @ ~1%–2% yield):</span>
+                        <span className="font-bold text-rose-300">${Math.round(iraBalance * 0.25).toLocaleString()}</span>
+                      </div>
+                      <div className="pt-2 border-t border-slate-800 text-[11px] text-slate-400">
+                        Auto-rebalancing keeps shifting gains into low-yielding bonds that still lose value when rates rise.
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* AFTER */}
+                  <div className="p-4 rounded-lg bg-emerald-950/20 border border-emerald-700/40">
+                    <div className="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">
+                      After: Split-Bucket Offense + Zero-Loss Defense
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between text-slate-200">
+                        <span>100% Equity Growth Engine (Remaining 401k/IRA):</span>
+                        <span className="font-bold text-sky-300">${Math.max(0, iraBalance - (usePartialSlice ? Math.min(iraBalance, partialSliceAmount) : customFiaDeposit)).toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-200">
+                        <span>Zero-Loss Protected Bucket (+{(carrierBonusPct * 100).toFixed(0)}% Day-1 Bonus):</span>
+                        <span className="font-bold text-emerald-300">${Math.round((usePartialSlice ? Math.min(iraBalance, partialSliceAmount) : customFiaDeposit) * (1 + carrierBonusPct)).toLocaleString()} Day-1 Value</span>
+                      </div>
+                      <div className="pt-2 border-t border-emerald-800/50 text-[11px] text-emerald-200/80">
+                        0% market loss floor + {Math.max(0, conversionStartAge - currentAge) > 0 ? `${Math.max(0, conversionStartAge - currentAge)}-yr tax-free deferral before Roth conversions begin at Age ${Math.max(currentAge, conversionStartAge)}` : 'staged Roth conversion tax shield'}.
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="text-sm font-bold text-slate-200 mb-2.5">
                             {lang === 'es' ? 'Transformación Táctica de Patrimonio (El IRA Pre-Impuestos baja a $0 mientras el Roth crece libre de impuestos):' : 'Tactical Wealth Transformation (Pre-Tax IRA Shrinks to $0 while Tax-Free Roth Compounds):'}
                           </div>
                           <div className="w-full bg-slate-950/40 p-2 rounded-xl border border-slate-800" style={{ height: 300, minHeight: 300 }}>
