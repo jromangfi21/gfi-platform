@@ -56,7 +56,7 @@ export default function AdvisorTool() {
   // Target Bracket Ceiling & Stress Toggles
   const [targetBracketCeiling, setTargetBracketCeiling] = useState(403550);
   const [heirsTaxRate, setHeirsTaxRate] = useState(0.28);
-  const [taxHikeActive, setTaxHikeActive] = useState(false);
+  const [ setTaxHikeActive] = useState(false);
   const [applySequenceShock, setApplySequenceShock] = useState(false);
 
   // Dual Fee Controls: AUM Fee (Market/Equities) & FIA Rider Fee (Annuity)
@@ -220,7 +220,6 @@ export default function AdvisorTool() {
     annualFixedIncome: fixedIncome,
     targetBracketCeiling,
     stateTaxRate,
-    taxHikeActive,
     heirsTaxRate: heirsTaxRate + (taxHikeActive ? 0.05 : 0),
     carrierBonusPct,
     freeWithdrawalSchedule,
@@ -242,7 +241,6 @@ export default function AdvisorTool() {
     annualFixedIncome: fixedIncome,
     targetBracketCeiling,
     stateTaxRate,
-    taxHikeActive,
     heirsTaxRate: heirsTaxRate + (taxHikeActive ? 0.05 : 0),
     carrierBonusPct,
     freeWithdrawalSchedule,
