@@ -27,9 +27,7 @@ export default function AdvisorTool() {
   const [partialSliceAmount, setPartialSliceAmount] = useState<number>(250000);
   const [conversionStartAge, setConversionStartAge] = useState<number>(52);
   const [conversionMode, setConversionMode] = useState<'bracket' | 'fixed'>('bracket');
-  const [fixedAnnualConversion,
-    socialSecurityStartAge,
-    annualLivingWithdrawal: withdrawalNeed, setFixedAnnualConversion] = useState<number>(60000);
+  const [fixedAnnualConversion, setFixedAnnualConversion] = useState<number>(60000);
   const [socialSecurityStartAge, setSocialSecurityStartAge] = useState<number>(67);
 
   // Toggle Advisor Notes / Food for Thought Visibility
