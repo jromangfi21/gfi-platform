@@ -210,46 +210,39 @@ export default function AdvisorTool() {
   const effectiveGuaranteedFloorPct = ((1 - fiaIndexedAllocationPct) * fiaFixedYieldRate * 100);
 
   // Side-by-side Social Security 65 vs. 70 Roth Conversion Window Comparison
-  const simSs65 = runRobustTaxSimulation({
+  const baseTaxParams = {
     currentAge,
     retirementAge,
+    endAge: 95,
     filingStatus,
     currentEarnedIncome,
     traditionalIra: usePartialSlice ? Math.min(iraBalance, Math.max(0, partialSliceAmount)) : iraBalance,
-    annualSocialSecurity: socialSecurity,
+    conversionStartAge: Math.max(currentAge, conversionStartAge),
+    conversionMode,
+    fixedAnnualConversion,
+    rothBalance,
+    taxableBrokerage: 0,
     annualFixedIncome: fixedIncome,
+    annualSocialSecurity: socialSecurity,
+    annualWithdrawalNeed: withdrawalNeed,
+    expectedReturn: netExpectedReturn,
     targetBracketCeiling,
-    stateTaxRate,
+    stateCode: selectedState,
+    stateTaxRate: stateTaxRate + (taxHikeActive ? 0.04 : 0),
     heirsTaxRate: heirsTaxRate + (taxHikeActive ? 0.05 : 0),
     carrierBonusPct,
     freeWithdrawalSchedule,
     freeWithdrawalPct: customFreeWithdrawalPct,
-    conversionStartAge: Math.max(currentAge, conversionStartAge),
-    conversionMode,
-    fixedAnnualConversion,
+  };
+
+  const simSs65 = runRobustTaxSimulation({
+    ...baseTaxParams,
     socialSecurityStartAge: 65,
-    annualLivingWithdrawal: withdrawalNeed,
   });
 
   const simSs70 = runRobustTaxSimulation({
-    currentAge,
-    retirementAge,
-    filingStatus,
-    currentEarnedIncome,
-    traditionalIra: usePartialSlice ? Math.min(iraBalance, Math.max(0, partialSliceAmount)) : iraBalance,
-    annualSocialSecurity: socialSecurity,
-    annualFixedIncome: fixedIncome,
-    targetBracketCeiling,
-    stateTaxRate,
-    heirsTaxRate: heirsTaxRate + (taxHikeActive ? 0.05 : 0),
-    carrierBonusPct,
-    freeWithdrawalSchedule,
-    freeWithdrawalPct: customFreeWithdrawalPct,
-    conversionStartAge: Math.max(currentAge, conversionStartAge),
-    conversionMode,
-    fixedAnnualConversion,
+    ...baseTaxParams,
     socialSecurityStartAge: 70,
-    annualLivingWithdrawal: withdrawalNeed,
   });
 
   const formatCurrencyAxis = (v: number) => {
