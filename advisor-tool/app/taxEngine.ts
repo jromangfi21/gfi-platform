@@ -199,6 +199,7 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
   let totalBaselineTax = 0;
   let totalPlanTax = 0;
   let totalConversionsExecuted = 0;
+  let totalConversionTax = 0;
   let totalRmdAvoided = 0;
 
   const yearlyData: YearTaxData[] = [];
@@ -319,23 +320,37 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
       const planFedTax = calculateFederalTax(planTaxable, filingStatus);
       const planStateTax = Math.round(planTaxable * stateTaxRate);
       const planAnnualTax = planFedTax + planStateTax;
+
+      const preConvOrdinary = Math.max(0, planOrdinaryIncome - conversionAmount);
+      const preConvTaxable = Math.max(0, preConvOrdinary - standardDeduction);
+      const preConvFedTax = calculateFederalTax(preConvTaxable, filingStatus);
+      const preConvStateTax = Math.round(preConvTaxable * stateTaxRate);
+      const incrementalConversionTax =
+        conversionAmount > 0 ? Math.max(0, planAnnualTax - (preConvFedTax + preConvStateTax)) : 0;
+      totalConversionTax += incrementalConversionTax;
     totalPlanTax += planAnnualTax;
 
-    const statutoryRatePct = planTaxable > 0 ? Number(((planAnnualTax / planTaxable) * 100).toFixed(1)) : 22.0;
-    const netEffectiveRatePct = Number(Math.max(0, statutoryRatePct - (carrierBonusPct * 100)).toFixed(1));
+    const statutoryRatePct =
+        conversionAmount > 0
+          ? Number(((incrementalConversionTax / conversionAmount) * 100).toFixed(1))
+          : 0;
+      const netEffectiveRatePct = Number(Math.max(0, statutoryRatePct - (carrierBonusPct * 100)).toFixed(1));
 
     // Contractual penalty-free liquidity handles taxes directly
-    const taxesPaidFromWithdrawal = Math.min(planAnnualTax, maxFreeWithdrawal);
+    const taxesPaidFromWithdrawal = Math.min(incrementalConversionTax, maxFreeWithdrawal);
 
     // Update balances
-    planIra = Math.max(0, planIra - conversionAmount);
-    planRoth = planRoth + conversionAmount;
+    planIra = Math.max(0, planIra - taxableLivingDistribution - conversionAmount);
+      planRoth = planRoth + conversionAmount;
 
-    // REALISTIC RETIREMENT LIVING SPENDING DEDUCTION:
-    // Once retired, living expenses are paid out of the tax-free Roth account
-    if (!isWorking) {
-      planRoth = Math.max(0, planRoth - annualWithdrawalNeed);
-    }
+      // Once retired, any spending gap not already funded by SS + Fixed Income + Pre-Tax IRA Living Draw comes from tax-free Roth
+      if (!isWorking) {
+        const remainingSpendingGap = Math.max(
+          0,
+          targetRetirementSpend - activeSocialSecurity - annualFixedIncome - taxableLivingDistribution
+        );
+        planRoth = Math.max(0, planRoth - remainingSpendingGap);
+      }
 
     // Compound remaining balances at growth rate
     planIra = Math.round(planIra * (1 + expectedReturn));
@@ -364,8 +379,13 @@ export function runRobustTaxSimulation(params: TaxSimulationParams): TaxSimulati
   const terminalWealthBase = yearlyData[yearlyData.length - 1]?.baselineIra ?? 0;
   const heirSavings = Math.round(terminalWealthBase * heirsTaxRate);
 
-  const grossStatutoryRatePct = Number(((totalPlanTax / Math.max(1, totalConversionsExecuted)) * 100).toFixed(1));
-  const overallNetEffectiveTaxRate = Number(Math.max(0, grossStatutoryRatePct - (carrierBonusPct * 100)).toFixed(1));
+  const grossStatutoryRatePct =
+    totalConversionsExecuted > 0
+      ? Number(((totalConversionTax / totalConversionsExecuted) * 100).toFixed(1))
+      : 0;
+  const overallNetEffectiveTaxRate = Number(
+    Math.max(0, grossStatutoryRatePct - carrierBonusPct * 100).toFixed(1)
+  );
 
   return {
     yearlyData,
